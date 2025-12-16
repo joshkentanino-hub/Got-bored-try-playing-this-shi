@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Red Dot Shooter Game</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: black; font-family: Arial, sans-serif; touch-action: none; }
+    #message, #message2, #message3 {
+      position: absolute;
+      top: 50%; left: 50%; transform: translate(-50%, -50%);
+      color: white; font-size: 32px; display: none; text-align: center;
+    }
+    canvas { display: block; margin: 0 auto; background: black; }
+  </style>
+</head>
+<body>
+  <canvas id="game" width="400" height="600"></canvas>
+  <div id="message">DAWG MANA NAJUD KO</div>
+  <div id="message2">Niggah ur still going??</div>
+  <div id="message3">Congratulations for unemployment</div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const message = document.getElementById("message");
+    const message2 = document.getElementById("message2");
+    const message3 = document.getElementById("message3");
+
+    const player = { x: canvas.width / 2, y: canvas.height - 50, r: 8 };
+    let asteroids = [], barrels = [], lasers = [], enemyLasers = [], enemies = [];
+    let score = 0, extraAsteroids = false, enemyActive = false, gameOver = false;
+
+    function spawnAsteroid() { const x = Math.random() * canvas.width; const speed = 2 + Math.random() * 2; asteroids.push({ x: x, y: -20, r: 12 + Math.random() * 8, vy: speed }); }
+    function spawnBarrel() { const x = Math.random() * canvas.width; barrels.push({ x: x, y: -20, r: 10, vy: 2 }); }
+
+    function spawnEnemies() {
+      enemies = [
+        { x: 50, y: 50, r: 15, fireRate: 1000, lastFire: 0 },
+        { x: 200, y: 50, r: 15, fireRate: 1200, lastFire: 0 },
+        { x: 350, y: 50, r: 15, fireRate: 1500, lastFire: 0 }
+      ];
+      enemyActive = true;
+    }
+
+    function updatePositionFromEvent(e) { const rect = canvas.getBoundingClientRect(); const touch = e.touches ? e.touches[0] : e; player.x = touch.clientX - rect.left; player.y = touch.clientY - rect.top; }
+    canvas.addEventListener("mousemove", updatePositionFromEvent);
+    canvas.addEventListener("touchmove", e => { updatePositionFromEvent(e); e.preventDefault(); }, { passive: false });
+
+    function shootLaser() { lasers.push({ x: player.x, y: player.y - player.r, vy: -5, r: 3 }); }
+
+    // Auto-shoot for phone version
+    setInterval(() => { if(!gameOver) shootLaser(); }, 300);
+
+    function showTemporaryMessage(element) { element.style.display = "block"; setTimeout(() => { element.style.display = "none"; }, 1500); }
+
+    function update(time = 0) {
+      if (gameOver) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Player
+      ctx.fillStyle = "red"; ctx.beginPath(); ctx.arc(player.x, player.y, player.r, 0, Math.PI*2); ctx.fill();
+
+      // Asteroids
+      ctx.fillStyle = "gray";
+      for (let i = asteroids.length-1; i>=0; i--) {
+        const a = asteroids[i]; a.y += a.vy; ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, Math.PI*2); ctx.fill();
+        if (Math.hypot(a.x-player.x,a.y-player.y)<a.r+player.r){ gameOver=true; message3.style.display="block"; }
+        if (a.y>canvas.height+a.r) asteroids.splice(i,1);
+      }
+
+      // Barrels
+      ctx.fillStyle="yellow";
+      for (let i=barrels.length-1;i>=0;i--){
+        const b=barrels[i]; b.y+=b.vy; ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,Math.PI*2); ctx.fill();
+        for(let j=lasers.length-1;j>=0;j--){
+          const l=lasers[j]; if(Math.hypot(b.x-l.x,b.y-l.y)<b.r+l.r){ barrels.splice(i,1); lasers.splice(j,1); score++;
+            if(score===10) showTemporaryMessage(message);
+            if(score===20){ showTemporaryMessage(message2); extraAsteroids=true; }
+            if(score>=30&&!enemyActive) spawnEnemies();
+            if(score>=50){ gameOver=true; message3.style.display="block"; }
+            break;
+          }
+        }
+        if(b.y>canvas.height+b.r) barrels.splice(i,1);
+      }
+
+      // Lasers
+      ctx.fillStyle="cyan"; for(let i=lasers.length-1;i>=0;i--){ const l=lasers[i]; l.y+=l.vy; ctx.beginPath(); ctx.arc(l.x,l.y,l.r,0,Math.PI*2); ctx.fill(); if(l.y<-l.r) lasers.splice(i,1); }
+
+      // Enemies
+      if(enemyActive){ ctx.fillStyle="purple"; enemies.forEach(enemy=>{ ctx.beginPath(); ctx.arc(enemy.x,enemy.y,enemy.r,0,Math.PI*2); ctx.fill(); if(time-enemy.lastFire>enemy.fireRate){ enemyLasers.push({x:enemy.x,y:enemy.y+enemy.r,vy:4,r:4}); enemy.lastFire=time; } }); }
+
+      // Enemy lasers
+      ctx.fillStyle="orange"; for(let i=enemyLasers.length-1;i>=0;i--){ const l=enemyLasers[i]; l.y+=l.vy; ctx.beginPath(); ctx.arc(l.x,l.y,l.r,0,Math.PI*2); ctx.fill(); if(Math.hypot(l.x-player.x,l.y-player.y)<l.r+player.r){ gameOver=true; message3.style.display="block"; } if(l.y>canvas.height+l.r) enemyLasers.splice(i,1); }
+
+      // Score
+      ctx.fillStyle="white"; ctx.font="20px Arial"; ctx.fillText("Score: "+score,10,30);
+
+      requestAnimationFrame(update);
+    }
+
+    setInterval(()=>{ spawnAsteroid(); if(extraAsteroids) spawnAsteroid(); },800);
+    setInterval(spawnBarrel,1500);
+    update();
+  </script>
+</body>
+</html>
